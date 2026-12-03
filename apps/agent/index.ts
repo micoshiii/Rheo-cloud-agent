@@ -128,7 +128,7 @@ const messages: ChatMessages[] = [
     } ,
     {
         role: 'user' ,
-        content: `tell me more about the project ${REPO_PATH} , dont make so much efforts just a  basic idea `
+        content: `Can u tell me a little about  ${REPO_PATH} using sub agents , dont make so much efforts just a  basic idea `
     } ,
 ];
 
@@ -220,7 +220,7 @@ async function summarizeMessages(messages: ChatMessages[]) {
 
   const result = await openRouter.chat.send({
     chatRequest: {
-      model: 'google/gemini-3-flash-preview',
+      model: 'openrouter/free',
       messages: [
         {
           role: 'system',
