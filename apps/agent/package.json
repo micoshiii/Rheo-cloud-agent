@@ -1,5 +1,5 @@
 {
-  "name": "backend",
+  "name": "agent",
   "module": "index.ts",
   "type": "module",
   "private": true,
@@ -10,6 +10,8 @@
     "typescript": "^7"
   },
   "dependencies": {
-    "@openrouter/sdk": "^1.4.25"
+    "@openrouter/sdk": "^1.4.25",
+    "@repo/queue": "*",
+    "bullmq": "^6.7.12"
   }
 }

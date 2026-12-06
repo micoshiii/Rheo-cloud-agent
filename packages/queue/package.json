@@ -1,0 +1,17 @@
+{
+  "name": "@repo/queue",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "exports": {"./index" :"./index.ts" , "./connection":"./connection.ts"},
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "bullmq": "^6.7.12",
+    "ioredis": "^6.1.1"
+  }
+}

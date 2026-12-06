@@ -1,6 +1,8 @@
 import { providerPreferencesIgnoreToJSON, type ChatFunctionTool , type ChatMessages , type ChatResult , type ChatToolCall  } from "@openrouter/sdk/models" ;
 import { OpenRouter } from "@openrouter/sdk";
 import { CommandExitError, Sandbox } from "e2b";
+import { Worker } from "bullmq";
+import { redisConnection } from "@repo/queue/connection";
 
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
@@ -19,10 +21,16 @@ const openRouter = new OpenRouter({
 
 // const TODO_APP_PATH = resolve(import.meta.dir, '../../')
 
-const REPO_URL= "https://github.com/anuzx/AI_flappy_bird";
-const REPO_PATH="/home/user/rheo-testing"
 
 
+const worker = new Worker(
+  "agent-queue" , async (job)=>{
+
+    const { userName , repoName , installation_id , prompt} =job.data.data 
+  const REPO_URL= `https://github.com/${userName}/${repoName}`;
+  const REPO_PATH=`home/${repoName}`;
+
+  
 console.log("Starting Sandbox");
 const startTime = Date.now();
 const sandbox = await Sandbox.create();
@@ -308,4 +316,11 @@ const finalAnswer = await runAgent(messages, mainTools, 50, 'main');
 console.log(finalAnswer);
 
 await sandbox.kill();
+
+
+  }, {
+    connection: redisConnection ,
+    concurrency:3 
+  }
+)
 
