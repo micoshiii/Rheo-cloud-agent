@@ -79,7 +79,7 @@ export function Hero() {
             variant="outline"
             className="h-11 w-full rounded-full border-white/15 bg-white/5 px-6 text-white backdrop-blur-md hover:bg-white/10 hover:text-white sm:w-auto"
           >
-            <a href="https://github.com" target="_blank" rel="noreferrer">
+            <a href="https://github.com/micoshiii/Rheo-cloud-agent" target="_blank" rel="noreferrer">
               View on GitHub
             </a>
           </Button>
