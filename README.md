@@ -1,159 +1,85 @@
-# Turborepo starter
+# rheo-cloud-agent
 
-This Turborepo starter is maintained by the Turborepo core team.
+A coding agent that runs in the cloud. You send it a GitHub repo and a prompt; it clones the repo into an isolated [E2B](https://e2b.dev) sandbox and lets an LLM (via [OpenRouter](https://openrouter.ai)) explore and work on the code with `bash` and `read_file` tools. The work happens in a BullMQ worker, so the API returns immediately instead of blocking on the agent.
 
-## Using this example
+## Architecture
 
-Run the following command:
-
-```sh
-npx create-turbo@latest
+```mermaid
+flowchart LR
+    C["Client"] -->|"POST /chat"| B["apps/backend<br/>Express API"]
+    B -->|"add job"| Q[("agent-queue<br/>Redis")]
+    Q -->|"worker consumes"| A["apps/agent<br/>BullMQ worker"]
+    A -->|"create + clone"| S["E2B sandbox"]
+    A <-->|"chat + tool calls"| O["OpenRouter"]
 ```
 
-## What's inside?
+## How a run works
 
-This Turborepo includes the following packages/apps:
-
-### Apps and Packages
-
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `@next/eslint-plugin-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
-
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
+```mermaid
+flowchart TD
+    J["Job picked up"] --> S["Start sandbox, clone repo"]
+    S --> L["Call the model with tools"]
+    L --> T{"Tool calls?"}
+    T -->|"yes"| E["Execute tools, append results"]
+    E --> K{"Context over 100k tokens?"}
+    K -->|"yes"| M["Summarize history"]
+    K -->|"no"| L
+    M --> L
+    T -->|"no"| R["Log final answer, kill sandbox"]
 ```
 
-Without global `turbo`, use your package manager:
+1. The backend receives `POST /chat` with `{ userName, repoName, installation_id, prompt }` and pushes it onto the `agent-queue`.
+2. The worker creates a sandbox and clones `https://github.com/<userName>/<repoName>` into `home/<repoName>`.
+3. The main agent loops: call the model, run any requested tools, repeat until it answers or hits 50 iterations.
+4. Tools: `bash`, `read_file`, and `sub_agent` (a fresh-context agent with the same sandbox for delegated tasks).
+5. Long conversations are compacted with an LLM summary once they pass 100k tokens.
+6. When the agent is done, the final answer is logged and the sandbox is killed.
 
-```sh
-cd my-turborepo
-npx turbo build
-bun exec turbo build
-bun exec turbo build
+## Repository layout
+
+```
+apps/
+├── backend/        Express API, enqueues agent jobs
+└── agent/          BullMQ worker that runs the agent
+packages/
+└── queue/          Shared queue + Redis connection (@repo/queue)
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+`packages/ui`, `packages/eslint-config`, and `packages/typescript-config` are leftovers from the Turborepo starter.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+## Getting started
 
-```sh
-turbo build --filter=docs
+Requirements: [Bun](https://bun.sh) 1.4.2, Redis running locally, an OpenRouter API key, and an E2B API key.
+
+```bash
+bun install
 ```
 
-Without global `turbo`:
+Create `apps/agent/.env`:
 
-```sh
-npx turbo build --filter=docs
-bun exec turbo build --filter=docs
-bun exec turbo build --filter=docs
+```bash
+OPENROUTER_API_KEY=sk-or-v1-...
+E2B_API_KEY=e2b_...
 ```
 
-### Develop
+Start Redis (default `redis://localhost:6379`, configured in `packages/queue/connection.ts`), then run both apps in separate terminals:
 
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
+```bash
+cd apps/backend && bun run index.ts   # API on :3000
+cd apps/agent   && bun run index.ts   # worker
 ```
 
-Without global `turbo`, use your package manager:
+Send a job:
 
-```sh
-cd my-turborepo
-npx turbo dev
-bun exec turbo dev
-bun exec turbo dev
+```bash
+curl -X POST http://localhost:3000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"userName":"octocat","repoName":"Hello-World","installation_id":"1","prompt":"What does this repo do?"}'
 ```
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+## Notes
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-bun exec turbo dev --filter=web
-bun exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-bun exec turbo login
-bun exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-bun exec turbo link
-bun exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+- Only public repos are cloned right now (`installation_id` is accepted but unused).
+- The agent's question is currently hardcoded in `apps/agent/src/prompts.ts`; the job's `prompt` field is not used yet.
+- Worker concurrency is 3, so up to three sandboxes can run at once.
+- Typecheck a workspace with `bunx tsc --noEmit` inside it.
