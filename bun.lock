@@ -17,6 +17,7 @@
       "name": "agent",
       "dependencies": {
         "@openrouter/sdk": "^1.4.25",
+        "@repo/github": "*",
         "@repo/queue": "*",
         "bullmq": "^6.7.12",
       },
@@ -30,6 +31,7 @@
     "apps/backend": {
       "name": "backend",
       "dependencies": {
+        "@repo/github": "*",
         "@repo/queue": "*",
         "@types/express": "^5.0.6",
         "express": "^5.3.0",
@@ -56,6 +58,15 @@
         "eslint-plugin-react-hooks": "7.1.1",
         "eslint-plugin-turbo": "2.10.12",
         "globals": "17.12.0",
+      },
+    },
+    "packages/github": {
+      "name": "@repo/github",
+      "devDependencies": {
+        "@types/bun": "latest",
+      },
+      "peerDependencies": {
+        "typescript": "^7",
       },
     },
     "packages/queue": {
@@ -221,6 +232,8 @@
     "@openrouter/sdk": ["@openrouter/sdk@1.4.25", "", { "dependencies": { "zod": "^3.25.0 || ^4.0.0" } }, "sha512-H218lYMy9WhU5cMigUvW/k+e1BimCqTTP+9PqssdDXnQ0gFCeEME0HTsFGPbR6UgJgyYh2hTct43/9pMcBem5A=="],
 
     "@repo/eslint-config": ["@repo/eslint-config@workspace:packages/eslint-config"],
+
+    "@repo/github": ["@repo/github@workspace:packages/github"],
 
     "@repo/queue": ["@repo/queue@workspace:packages/queue"],
 

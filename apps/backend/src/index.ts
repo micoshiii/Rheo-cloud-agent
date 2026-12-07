@@ -5,8 +5,17 @@ const app = express();
 app.use(express.json());
 
 app.post("/chat" , (req, res)=>{
-    const data = req.body;
-    const { prompt , installation_id , userName , repoName  } =  data;
+    const { prompt , installation_id , userName , repoName  } =  req.body;
+
+    if (!installation_id) {
+        res.status(400).json({
+            message: "installation_id is required"
+        });
+        return;
+    }
+
+    // installation_id comes from the API request, never from the worker's env
+    const data = { prompt , installation_id , userName , repoName };
 
     agentQueue.add("agent-queue" ,{data} );
     console.log("queued...");

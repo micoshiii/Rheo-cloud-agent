@@ -1,0 +1,16 @@
+{
+  "name": "@repo/github",
+  "module": "github.ts",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./github.ts",
+    "./github": "./github.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  }
+}
